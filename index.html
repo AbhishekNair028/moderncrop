@@ -1,0 +1,1005 @@
+import { useState, useEffect, useCallback, useRef } from "react";
+import {
+  Sprout, Camera, Upload, ShieldCheck, AlertTriangle, MapPin, CloudRain,
+  Droplets, ThermometerSun, User, Landmark, Menu, X, ArrowRight,
+  CheckCircle2, Clock, TrendingUp, RefreshCw, LogOut, Languages,
+  ChevronRight, Sparkles, ClipboardList, Database, ImagePlus
+} from "lucide-react";
+
+/* ============================= DESIGN TOKENS ============================= */
+const C = {
+  ink: "#14231a",
+  forest: "#1f3d2b",
+  forestDark: "#132920",
+  moss: "#4f7942",
+  mossLight: "#7fa869",
+  wheat: "#d8a53d",
+  wheatDeep: "#b9852a",
+  cream: "#faf6ec",
+  creamDeep: "#f1ead8",
+  soil: "#6b4226",
+  white: "#ffffff",
+  red: "#b8402a",
+  amber: "#a56c17",
+  green: "#3d7a4c",
+  line: "rgba(20,35,26,0.12)",
+};
+
+const FONTS = `
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap');
+.ag-root{ --font-display: 'Instrument Serif', serif; --font-body: 'Inter', sans-serif; }
+.ag-root[data-lang="hi"], .ag-root[data-lang="mr"]{ --font-display: 'Noto Sans Devanagari', sans-serif; --font-body: 'Noto Sans Devanagari', sans-serif; }
+.ag-root[data-lang="kn"]{ --font-display: 'Noto Sans Kannada', sans-serif; --font-body: 'Noto Sans Kannada', sans-serif; }
+.ag-display{ font-family: var(--font-display); }
+.ag-body{ font-family: var(--font-body); }
+.ag-fade{ animation: agFadeIn .5s ease both; }
+@keyframes agFadeIn{ from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);} }
+.ag-rows{
+  background-image: repeating-linear-gradient(115deg, rgba(255,255,255,0.05) 0px, rgba(255,255,255,0.05) 2px, transparent 2px, transparent 26px);
+}
+@media (prefers-reduced-motion: reduce){ .ag-fade{ animation:none; } }
+`;
+
+/* ============================= DEMO DATA ============================= */
+const CROPS = ["Tomato", "Wheat", "Cotton", "Rice", "Onion"];
+const LOCATIONS = ["Nashik", "Pune", "Ahmednagar", "Nagpur", "Kolhapur"];
+const DISEASE_MAP = {
+  Tomato: ["Early Blight", "Late Blight", "Leaf Curl Virus"],
+  Wheat: ["Yellow Rust", "Powdery Mildew"],
+  Cotton: ["Bollworm Damage", "Leaf Curl Virus"],
+  Rice: ["Blast", "Bacterial Leaf Blight"],
+  Onion: ["Purple Blotch"],
+};
+const ACTIONS = {
+  Low: [
+    "Monitor the affected plants every 2-3 days",
+    "Remove any visibly damaged leaves",
+    "Continue normal watering and spacing",
+  ],
+  Moderate: [
+    "Remove and destroy the worst-affected leaves",
+    "Improve airflow between rows",
+    "Check neighbouring plants for the same signs",
+    "Contact your local Krishi Vigyan Kendra if it spreads",
+  ],
+  High: [
+    "Isolate and remove severely affected plants immediately",
+    "Improve field drainage and sanitation",
+    "Request an on-site visit from an agriculture officer",
+    "Avoid working in the field while leaves are wet",
+  ],
+};
+const DEMO_CREDS = {
+  farmer: { email: "demo@agricure.app", pass: "demo1234", name: "Ramesh Patil" },
+  official: { email: "officer@agricure.gov.in", pass: "officer1234", name: "Dr. S. Kulkarni" },
+};
+
+/* ============================= TRANSLATIONS ============================= */
+const TR = {
+  en: {
+    appName: "Agricure",
+    langTitle: "Choose your language",
+    langSub: "Select the language you are most comfortable with. You can change it anytime.",
+    nav_home: "Home", nav_farmer: "Farmer Login", nav_official: "Official Login",
+    heroEyebrow: "AI Crop Health · Early Warning System",
+    heroLine1: "Know your crop's health",
+    heroLine2: "before it spreads.",
+    heroSub: "Photograph a leaf. Agricure combines AI diagnosis with weather and local history to warn you early and tell you exactly what to do next.",
+    heroCtaFarmer: "Enter as Farmer",
+    heroCtaOfficial: "Enter as Official",
+    howEyebrow: "How it works",
+    how1t: "Take a photo", how1d: "Snap a leaf, stem or fruit — no complicated forms.",
+    how2t: "AI checks it", how2d: "Get a disease name, a confidence score, and severity.",
+    how3t: "Get a plan", how3d: "A short, clear list of what to do, in your language.",
+    panelsEyebrow: "Two ways in",
+    panelFarmerT: "I am a Farmer", panelFarmerD: "Upload a crop photo and get an instant health check with a simple action plan.",
+    panelOfficialT: "I am an Official", panelOfficialD: "View a live regional dashboard of every report submitted by farmers.",
+    continueLabel: "Continue",
+    loginFarmerTag: "FARMER DEMO", loginOfficialTag: "OFFICIAL DEMO",
+    loginTitle: "Welcome to Agricure",
+    loginSubFarmer: "Log in to check your crop's health.",
+    loginSubOfficial: "Log in to view the regional dashboard.",
+    nameLabel: "Your name", emailLabel: "Email", passwordLabel: "Password",
+    demoLabel: "Demo login:", autofill: "Autofill",
+    loginErr: "That doesn't match the demo details — tap Autofill above.",
+    submitFarmer: "Log in to Farmer App", submitOfficial: "Log in to Official Dashboard",
+    backHome: "← Back",
+    fGreeting: "Hello", fSubGreeting: "Let's check on your field today.",
+    uploadTitle: "New crop check", uploadDesc: "Choose the crop, add the photo, and we'll do the rest.",
+    cropLabel: "Which crop?", locationLabel: "Your location",
+    uploadBtn: "Upload a Photo", demoPhotoBtn: "Use a Demo Photo",
+    analyzeBtn: "Analyse this photo", analyzing: "Analysing your photo…",
+    needPhoto: "Please add a photo first.",
+    resultTitle: "Diagnosis result", diagnosisLabel: "What we found", confidenceLabel: "Confidence",
+    severityLabel: "Severity", riskLabel: "Spread risk",
+    weatherHumidity: "Humidity", weatherRain: "Rain, 24h", weatherTemp: "Temp",
+    actionsLabel: "What to do now",
+    lowConfNote: "Confidence is low — this case has been sent to an agriculture officer for review.",
+    verifiedNote: "Verified by an agriculture officer.",
+    followupLabel: "Recheck this plot in", days: "days",
+    historyTitle: "Your recent checks", historyEmpty: "No checks yet — your first result will appear here.",
+    healthy: "Looks Healthy",
+    severity_Low: "Low", severity_Moderate: "Moderate", severity_High: "High",
+    officerHeading: "Regional Crop Health Overview", officerSub: "Live reports submitted by farmers using Agricure.",
+    statTotal: "TOTAL REPORTS", statHigh: "HIGH RISK", statMod: "MEDIUM RISK", statLow: "LOW RISK",
+    topDiseases: "TOP DETECTED ISSUES", hotspots: "REPORTS BY LOCATION",
+    recentReports: "RECENT FARMER REPORTS", refresh: "Refresh",
+    seedDemo: "Load Demo Reports", loadingReports: "Loading reports…",
+    noReports: "No reports yet. Try “Load Demo Reports” or submit one from the Farmer App.",
+    tblFarmer: "Farmer", tblCrop: "Crop", tblIssue: "Issue", tblSeverity: "Severity", tblRisk: "Risk", tblStatus: "Status", tblAction: "Action",
+    verifyBtn: "Verify", verified: "Verified", pending: "Pending review",
+    logout: "Log out",
+    dbNote: "Reports are stored using shared demo storage — visible to anyone using this app link, for demo purposes only.",
+  },
+  hi: {
+    appName: "एग्रीक्योर",
+    langTitle: "अपनी भाषा चुनें",
+    langSub: "जिस भाषा में आप सहज हों उसे चुनें। आप इसे कभी भी बदल सकते हैं।",
+    nav_home: "मुखपृष्ठ", nav_farmer: "किसान लॉगिन", nav_official: "अधिकारी लॉगिन",
+    heroEyebrow: "AI फसल स्वास्थ्य · पूर्व चेतावनी प्रणाली",
+    heroLine1: "अपनी फसल का हाल जानें",
+    heroLine2: "फैलने से पहले।",
+    heroSub: "पत्ती की फोटो खींचें। एग्रीक्योर AI निदान को मौसम और स्थानीय इतिहास से जोड़कर आपको जल्दी चेतावनी देता है और बताता है कि आगे क्या करना है।",
+    heroCtaFarmer: "किसान के रूप में जाएं",
+    heroCtaOfficial: "अधिकारी के रूप में जाएं",
+    howEyebrow: "कैसे काम करता है",
+    how1t: "फोटो लें", how1d: "पत्ती, तना या फल की फोटो खींचें — कोई जटिल फॉर्म नहीं।",
+    how2t: "AI जांचता है", how2d: "बीमारी का नाम, विश्वास स्कोर और गंभीरता पाएं।",
+    how3t: "योजना पाएं", how3d: "क्या करना है इसकी एक छोटी, स्पष्ट सूची, आपकी भाषा में।",
+    panelsEyebrow: "दो रास्ते",
+    panelFarmerT: "मैं एक किसान हूं", panelFarmerD: "फसल की फोटो अपलोड करें और तुरंत स्वास्थ्य जांच व सरल कार्ययोजना पाएं।",
+    panelOfficialT: "मैं एक अधिकारी हूं", panelOfficialD: "किसानों द्वारा भेजी गई हर रिपोर्ट का लाइव क्षेत्रीय डैशबोर्ड देखें।",
+    continueLabel: "जारी रखें",
+    loginFarmerTag: "किसान डेमो", loginOfficialTag: "अधिकारी डेमो",
+    loginTitle: "एग्रीक्योर में आपका स्वागत है",
+    loginSubFarmer: "अपनी फसल की सेहत जांचने के लिए लॉगिन करें।",
+    loginSubOfficial: "क्षेत्रीय डैशबोर्ड देखने के लिए लॉगिन करें।",
+    nameLabel: "आपका नाम", emailLabel: "ईमेल", passwordLabel: "पासवर्ड",
+    demoLabel: "डेमो लॉगिन:", autofill: "अपने आप भरें",
+    loginErr: "यह डेमो जानकारी से मेल नहीं खाता — ऊपर 'अपने आप भरें' दबाएं।",
+    submitFarmer: "किसान ऐप में लॉगिन करें", submitOfficial: "अधिकारी डैशबोर्ड में लॉगिन करें",
+    backHome: "← वापस",
+    fGreeting: "नमस्ते", fSubGreeting: "आज अपने खेत की जांच करते हैं।",
+    uploadTitle: "नई फसल जांच", uploadDesc: "फसल चुनें, फोटो जोड़ें, बाकी काम हम करेंगे।",
+    cropLabel: "कौन सी फसल?", locationLabel: "आपका स्थान",
+    uploadBtn: "फोटो अपलोड करें", demoPhotoBtn: "डेमो फोटो इस्तेमाल करें",
+    analyzeBtn: "इस फोटो की जांच करें", analyzing: "आपकी फोटो जांची जा रही है…",
+    needPhoto: "कृपया पहले एक फोटो जोड़ें।",
+    resultTitle: "निदान परिणाम", diagnosisLabel: "क्या पाया गया", confidenceLabel: "विश्वास",
+    severityLabel: "गंभीरता", riskLabel: "फैलने का जोखिम",
+    weatherHumidity: "नमी", weatherRain: "बारिश, 24 घं", weatherTemp: "तापमान",
+    actionsLabel: "अभी क्या करें",
+    lowConfNote: "विश्वास कम है — यह मामला समीक्षा के लिए कृषि अधिकारी को भेजा गया है।",
+    verifiedNote: "कृषि अधिकारी द्वारा सत्यापित।",
+    followupLabel: "इस प्लॉट को दोबारा जांचें", days: "दिन में",
+    historyTitle: "आपकी हाल की जांचें", historyEmpty: "अभी तक कोई जांच नहीं — आपका पहला परिणाम यहां दिखेगा।",
+    healthy: "स्वस्थ दिख रही है",
+    severity_Low: "कम", severity_Moderate: "मध्यम", severity_High: "उच्च",
+    officerHeading: "क्षेत्रीय फसल स्वास्थ्य अवलोकन", officerSub: "एग्रीक्योर इस्तेमाल करने वाले किसानों की लाइव रिपोर्टें।",
+    statTotal: "कुल रिपोर्टें", statHigh: "उच्च जोखिम", statMod: "मध्यम जोखिम", statLow: "कम जोखिम",
+    topDiseases: "सबसे ज़्यादा पाई गई समस्याएं", hotspots: "स्थान अनुसार रिपोर्टें",
+    recentReports: "हाल की किसान रिपोर्टें", refresh: "रीफ्रेश करें",
+    seedDemo: "डेमो रिपोर्टें लोड करें", loadingReports: "रिपोर्टें लोड हो रही हैं…",
+    noReports: "अभी कोई रिपोर्ट नहीं। 'डेमो रिपोर्टें लोड करें' आज़माएं या किसान ऐप से एक भेजें।",
+    tblFarmer: "किसान", tblCrop: "फसल", tblIssue: "समस्या", tblSeverity: "गंभीरता", tblRisk: "जोखिम", tblStatus: "स्थिति", tblAction: "कार्रवाई",
+    verifyBtn: "सत्यापित करें", verified: "सत्यापित", pending: "समीक्षा लंबित",
+    logout: "लॉग आउट",
+    dbNote: "रिपोर्टें साझा डेमो स्टोरेज में रखी जाती हैं — यह लिंक इस्तेमाल करने वाले किसी को भी दिख सकती हैं, केवल डेमो के लिए।",
+  },
+  mr: {
+    appName: "अ‍ॅग्रीक्युअर",
+    langTitle: "तुमची भाषा निवडा",
+    langSub: "तुम्हाला सोयीची वाटणारी भाषा निवडा. तुम्ही ती केव्हाही बदलू शकता.",
+    nav_home: "मुखपृष्ठ", nav_farmer: "शेतकरी लॉगिन", nav_official: "अधिकारी लॉगिन",
+    heroEyebrow: "AI पीक आरोग्य · पूर्व इशारा प्रणाली",
+    heroLine1: "तुमच्या पिकाची स्थिती जाणून घ्या",
+    heroLine2: "पसरण्यापूर्वी.",
+    heroSub: "पानाचा फोटो काढा. अ‍ॅग्रीक्युअर AI निदानाला हवामान आणि स्थानिक इतिहासासोबत जोडून लवकर इशारा देते आणि पुढे काय करायचे ते सांगते.",
+    heroCtaFarmer: "शेतकरी म्हणून प्रवेश करा",
+    heroCtaOfficial: "अधिकारी म्हणून प्रवेश करा",
+    howEyebrow: "कसं काम करतं",
+    how1t: "फोटो काढा", how1d: "पान, खोड किंवा फळाचा फोटो काढा — कोणताही किचकट फॉर्म नाही.",
+    how2t: "AI तपासतं", how2d: "रोगाचं नाव, विश्वासार्हता गुण आणि तीव्रता मिळवा.",
+    how3t: "योजना मिळवा", how3d: "काय करायचं याची छोटी, स्पष्ट यादी, तुमच्या भाषेत.",
+    panelsEyebrow: "दोन मार्ग",
+    panelFarmerT: "मी शेतकरी आहे", panelFarmerD: "पिकाचा फोटो अपलोड करा आणि तात्काळ आरोग्य तपासणी व सोपी कृती योजना मिळवा.",
+    panelOfficialT: "मी अधिकारी आहे", panelOfficialD: "शेतकऱ्यांनी पाठवलेल्या प्रत्येक अहवालाचा लाइव्ह प्रादेशिक डॅशबोर्ड पाहा.",
+    continueLabel: "सुरू ठेवा",
+    loginFarmerTag: "शेतकरी डेमो", loginOfficialTag: "अधिकारी डेमो",
+    loginTitle: "अ‍ॅग्रीक्युअरमध्ये स्वागत आहे",
+    loginSubFarmer: "तुमच्या पिकाचं आरोग्य तपासण्यासाठी लॉगिन करा.",
+    loginSubOfficial: "प्रादेशिक डॅशबोर्ड पाहण्यासाठी लॉगिन करा.",
+    nameLabel: "तुमचं नाव", emailLabel: "ईमेल", passwordLabel: "पासवर्ड",
+    demoLabel: "डेमो लॉगिन:", autofill: "आपोआप भरा",
+    loginErr: "हे डेमो माहितीशी जुळत नाही — वर 'आपोआप भरा' दाबा.",
+    submitFarmer: "शेतकरी अ‍ॅपमध्ये लॉगिन करा", submitOfficial: "अधिकारी डॅशबोर्डमध्ये लॉगिन करा",
+    backHome: "← मागे",
+    fGreeting: "नमस्कार", fSubGreeting: "आज आपल्या शेताची तपासणी करूया.",
+    uploadTitle: "नवीन पीक तपासणी", uploadDesc: "पीक निवडा, फोटो जोडा, बाकीचं काम आम्ही करतो.",
+    cropLabel: "कोणतं पीक?", locationLabel: "तुमचं ठिकाण",
+    uploadBtn: "फोटो अपलोड करा", demoPhotoBtn: "डेमो फोटो वापरा",
+    analyzeBtn: "हा फोटो तपासा", analyzing: "तुमचा फोटो तपासला जात आहे…",
+    needPhoto: "कृपया आधी फोटो जोडा.",
+    resultTitle: "निदान निकाल", diagnosisLabel: "काय आढळलं", confidenceLabel: "विश्वासार्हता",
+    severityLabel: "तीव्रता", riskLabel: "पसरण्याचा धोका",
+    weatherHumidity: "आर्द्रता", weatherRain: "पाऊस, 24 तास", weatherTemp: "तापमान",
+    actionsLabel: "आता काय करावं",
+    lowConfNote: "विश्वासार्हता कमी आहे — हे प्रकरण पुनरावलोकनासाठी कृषी अधिकाऱ्याकडे पाठवले आहे.",
+    verifiedNote: "कृषी अधिकाऱ्याने पडताळलेलं.",
+    followupLabel: "हा प्लॉट पुन्हा तपासा", days: "दिवसांत",
+    historyTitle: "तुमच्या अलीकडील तपासण्या", historyEmpty: "अजून कोणतीही तपासणी नाही — तुमचा पहिला निकाल इथे दिसेल.",
+    healthy: "निरोगी दिसतंय",
+    severity_Low: "कमी", severity_Moderate: "मध्यम", severity_High: "उच्च",
+    officerHeading: "प्रादेशिक पीक आरोग्य आढावा", officerSub: "अ‍ॅग्रीक्युअर वापरणाऱ्या शेतकऱ्यांचे लाइव्ह अहवाल.",
+    statTotal: "एकूण अहवाल", statHigh: "उच्च धोका", statMod: "मध्यम धोका", statLow: "कमी धोका",
+    topDiseases: "सर्वाधिक आढळलेल्या समस्या", hotspots: "ठिकाणानुसार अहवाल",
+    recentReports: "अलीकडील शेतकरी अहवाल", refresh: "रीफ्रेश करा",
+    seedDemo: "डेमो अहवाल लोड करा", loadingReports: "अहवाल लोड होत आहेत…",
+    noReports: "अजून कोणतेही अहवाल नाहीत. 'डेमो अहवाल लोड करा' वापरून पाहा किंवा शेतकरी अ‍ॅपमधून एक पाठवा.",
+    tblFarmer: "शेतकरी", tblCrop: "पीक", tblIssue: "समस्या", tblSeverity: "तीव्रता", tblRisk: "धोका", tblStatus: "स्थिती", tblAction: "कृती",
+    verifyBtn: "पडताळा", verified: "पडताळलेलं", pending: "पुनरावलोकन बाकी",
+    logout: "लॉग आउट",
+    dbNote: "अहवाल सामायिक डेमो स्टोरेजमध्ये ठेवले जातात — हे या अ‍ॅप लिंकचा वापर करणाऱ्या कोणालाही दिसू शकतात, फक्त डेमोसाठी.",
+  },
+  kn: {
+    appName: "ಅಗ್ರಿಕ್ಯೂರ್",
+    langTitle: "ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+    langSub: "ನಿಮಗೆ ಆರಾಮದಾಯಕವಾದ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಬದಲಾಯಿಸಬಹುದು.",
+    nav_home: "ಮುಖಪುಟ", nav_farmer: "ರೈತ ಲಾಗಿನ್", nav_official: "ಅಧಿಕಾರಿ ಲಾಗಿನ್",
+    heroEyebrow: "AI ಬೆಳೆ ಆರೋಗ್ಯ · ಮುನ್ನೆಚ್ಚರಿಕೆ ವ್ಯವಸ್ಥೆ",
+    heroLine1: "ನಿಮ್ಮ ಬೆಳೆಯ ಆರೋಗ್ಯ ತಿಳಿಯಿರಿ",
+    heroLine2: "ಹರಡುವ ಮೊದಲೇ.",
+    heroSub: "ಎಲೆಯ ಫೋಟೋ ತೆಗೆಯಿರಿ. ಅಗ್ರಿಕ್ಯೂರ್ AI ರೋಗನಿರ್ಣಯವನ್ನು ಹವಾಮಾನ ಮತ್ತು ಸ್ಥಳೀಯ ಇತಿಹಾಸದೊಂದಿಗೆ ಸೇರಿಸಿ ನಿಮಗೆ ಬೇಗ ಎಚ್ಚರಿಕೆ ನೀಡುತ್ತದೆ ಮತ್ತು ಮುಂದೆ ಏನು ಮಾಡಬೇಕೆಂದು ಹೇಳುತ್ತದೆ.",
+    heroCtaFarmer: "ರೈತರಾಗಿ ಪ್ರವೇಶಿಸಿ",
+    heroCtaOfficial: "ಅಧಿಕಾರಿಯಾಗಿ ಪ್ರವೇಶಿಸಿ",
+    howEyebrow: "ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ",
+    how1t: "ಫೋಟೋ ತೆಗೆಯಿರಿ", how1d: "ಎಲೆ, ಕಾಂಡ ಅಥವಾ ಹಣ್ಣಿನ ಫೋಟೋ ತೆಗೆಯಿರಿ — ಯಾವುದೇ ಜಟಿಲ ಫಾರ್ಮ್ ಇಲ್ಲ.",
+    how2t: "AI ಪರಿಶೀಲಿಸುತ್ತದೆ", how2d: "ರೋಗದ ಹೆಸರು, ವಿಶ್ವಾಸಾರ್ಹತೆ ಅಂಕ ಮತ್ತು ತೀವ್ರತೆ ಪಡೆಯಿರಿ.",
+    how3t: "ಯೋಜನೆ ಪಡೆಯಿರಿ", how3d: "ಏನು ಮಾಡಬೇಕೆಂಬ ಚಿಕ್ಕ, ಸ್ಪಷ್ಟ ಪಟ್ಟಿ, ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ.",
+    panelsEyebrow: "ಎರಡು ಮಾರ್ಗಗಳು",
+    panelFarmerT: "ನಾನು ಒಬ್ಬ ರೈತ", panelFarmerD: "ಬೆಳೆಯ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಮತ್ತು ತಕ್ಷಣ ಆರೋಗ್ಯ ತಪಾಸಣೆ ಹಾಗೂ ಸರಳ ಕ್ರಿಯಾ ಯೋಜನೆ ಪಡೆಯಿರಿ.",
+    panelOfficialT: "ನಾನು ಒಬ್ಬ ಅಧಿಕಾರಿ", panelOfficialD: "ರೈತರು ಸಲ್ಲಿಸಿದ ಪ್ರತಿ ವರದಿಯ ಲೈವ್ ಪ್ರಾದೇಶಿಕ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ನೋಡಿ.",
+    continueLabel: "ಮುಂದುವರಿಸಿ",
+    loginFarmerTag: "ರೈತ ಡೆಮೊ", loginOfficialTag: "ಅಧಿಕಾರಿ ಡೆಮೊ",
+    loginTitle: "ಅಗ್ರಿಕ್ಯೂರ್‌ಗೆ ಸ್ವಾಗತ",
+    loginSubFarmer: "ನಿಮ್ಮ ಬೆಳೆಯ ಆರೋಗ್ಯ ಪರಿಶೀಲಿಸಲು ಲಾಗಿನ್ ಮಾಡಿ.",
+    loginSubOfficial: "ಪ್ರಾದೇಶಿಕ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ನೋಡಲು ಲಾಗಿನ್ ಮಾಡಿ.",
+    nameLabel: "ನಿಮ್ಮ ಹೆಸರು", emailLabel: "ಇಮೇಲ್", passwordLabel: "ಪಾಸ್‌ವರ್ಡ್",
+    demoLabel: "ಡೆಮೊ ಲಾಗಿನ್:", autofill: "ಸ್ವಯಂ ಭರ್ತಿ",
+    loginErr: "ಇದು ಡೆಮೊ ವಿವರಗಳಿಗೆ ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ — ಮೇಲಿನ 'ಸ್ವಯಂ ಭರ್ತಿ' ಒತ್ತಿ.",
+    submitFarmer: "ರೈತ ಅಪ್ಲಿಕೇಶನ್‌ಗೆ ಲಾಗಿನ್ ಮಾಡಿ", submitOfficial: "ಅಧಿಕಾರಿ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ ಲಾಗಿನ್ ಮಾಡಿ",
+    backHome: "← ಹಿಂದೆ",
+    fGreeting: "ನಮಸ್ಕಾರ", fSubGreeting: "ಇಂದು ನಿಮ್ಮ ಹೊಲವನ್ನು ಪರಿಶೀಲಿಸೋಣ.",
+    uploadTitle: "ಹೊಸ ಬೆಳೆ ತಪಾಸಣೆ", uploadDesc: "ಬೆಳೆ ಆಯ್ಕೆಮಾಡಿ, ಫೋಟೋ ಸೇರಿಸಿ, ಉಳಿದದ್ದನ್ನು ನಾವು ಮಾಡುತ್ತೇವೆ.",
+    cropLabel: "ಯಾವ ಬೆಳೆ?", locationLabel: "ನಿಮ್ಮ ಸ್ಥಳ",
+    uploadBtn: "ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ", demoPhotoBtn: "ಡೆಮೊ ಫೋಟೋ ಬಳಸಿ",
+    analyzeBtn: "ಈ ಫೋಟೋ ಪರಿಶೀಲಿಸಿ", analyzing: "ನಿಮ್ಮ ಫೋಟೋ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…",
+    needPhoto: "ದಯವಿಟ್ಟು ಮೊದಲು ಫೋಟೋ ಸೇರಿಸಿ.",
+    resultTitle: "ರೋಗನಿರ್ಣಯ ಫಲಿತಾಂಶ", diagnosisLabel: "ಏನು ಪತ್ತೆಯಾಗಿದೆ", confidenceLabel: "ವಿಶ್ವಾಸಾರ್ಹತೆ",
+    severityLabel: "ತೀವ್ರತೆ", riskLabel: "ಹರಡುವ ಅಪಾಯ",
+    weatherHumidity: "ಆರ್ದ್ರತೆ", weatherRain: "ಮಳೆ, 24ಗಂ", weatherTemp: "ತಾಪಮಾನ",
+    actionsLabel: "ಈಗ ಏನು ಮಾಡಬೇಕು",
+    lowConfNote: "ವಿಶ್ವಾಸಾರ್ಹತೆ ಕಡಿಮೆ ಇದೆ — ಈ ಪ್ರಕರಣವನ್ನು ಪರಿಶೀಲನೆಗಾಗಿ ಕೃಷಿ ಅಧಿಕಾರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.",
+    verifiedNote: "ಕೃಷಿ ಅಧಿಕಾರಿಯಿಂದ ಪರಿಶೀಲಿಸಲಾಗಿದೆ.",
+    followupLabel: "ಈ ಪ್ಲಾಟ್ ಅನ್ನು ಮರುಪರಿಶೀಲಿಸಿ", days: "ದಿನಗಳಲ್ಲಿ",
+    historyTitle: "ನಿಮ್ಮ ಇತ್ತೀಚಿನ ತಪಾಸಣೆಗಳು", historyEmpty: "ಇನ್ನೂ ಯಾವುದೇ ತಪಾಸಣೆ ಇಲ್ಲ — ನಿಮ್ಮ ಮೊದಲ ಫಲಿತಾಂಶ ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತದೆ.",
+    healthy: "ಆರೋಗ್ಯಕರವಾಗಿ ಕಾಣುತ್ತಿದೆ",
+    severity_Low: "ಕಡಿಮೆ", severity_Moderate: "ಮಧ್ಯಮ", severity_High: "ಹೆಚ್ಚು",
+    officerHeading: "ಪ್ರಾದೇಶಿಕ ಬೆಳೆ ಆರೋಗ್ಯ ಅವಲೋಕನ", officerSub: "ಅಗ್ರಿಕ್ಯೂರ್ ಬಳಸುವ ರೈತರ ಲೈವ್ ವರದಿಗಳು.",
+    statTotal: "ಒಟ್ಟು ವರದಿಗಳು", statHigh: "ಹೆಚ್ಚಿನ ಅಪಾಯ", statMod: "ಮಧ್ಯಮ ಅಪಾಯ", statLow: "ಕಡಿಮೆ ಅಪಾಯ",
+    topDiseases: "ಹೆಚ್ಚು ಪತ್ತೆಯಾದ ಸಮಸ್ಯೆಗಳು", hotspots: "ಸ್ಥಳವಾರು ವರದಿಗಳು",
+    recentReports: "ಇತ್ತೀಚಿನ ರೈತ ವರದಿಗಳು", refresh: "ರಿಫ್ರೆಶ್ ಮಾಡಿ",
+    seedDemo: "ಡೆಮೊ ವರದಿಗಳನ್ನು ಲೋಡ್ ಮಾಡಿ", loadingReports: "ವರದಿಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…",
+    noReports: "ಇನ್ನೂ ಯಾವುದೇ ವರದಿಗಳಿಲ್ಲ. 'ಡೆಮೊ ವರದಿಗಳನ್ನು ಲೋಡ್ ಮಾಡಿ' ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ರೈತ ಅಪ್ಲಿಕೇಶನ್‌ನಿಂದ ಒಂದನ್ನು ಸಲ್ಲಿಸಿ.",
+    tblFarmer: "ರೈತ", tblCrop: "ಬೆಳೆ", tblIssue: "ಸಮಸ್ಯೆ", tblSeverity: "ತೀವ್ರತೆ", tblRisk: "ಅಪಾಯ", tblStatus: "ಸ್ಥಿತಿ", tblAction: "ಕ್ರಮ",
+    verifyBtn: "ಪರಿಶೀಲಿಸಿ", verified: "ಪರಿಶೀಲಿಸಲಾಗಿದೆ", pending: "ಪರಿಶೀಲನೆ ಬಾಕಿ",
+    logout: "ಲಾಗ್ ಔಟ್",
+    dbNote: "ವರದಿಗಳನ್ನು ಹಂಚಿಕೆಯ ಡೆಮೊ ಸಂಗ್ರಹಣೆಯಲ್ಲಿ ಇರಿಸಲಾಗುತ್ತದೆ — ಈ ಆ್ಯಪ್ ಲಿಂಕ್ ಬಳಸುವ ಯಾರಿಗಾದರೂ ಇದು ಕಾಣಿಸಬಹುದು, ಕೇವಲ ಡೆಮೊಗಾಗಿ.",
+  },
+};
+
+const LANG_OPTIONS = [
+  { code: "en", native: "English", sub: "English" },
+  { code: "hi", native: "हिंदी", sub: "Hindi" },
+  { code: "mr", native: "मराठी", sub: "Marathi" },
+  { code: "kn", native: "ಕನ್ನಡ", sub: "Kannada" },
+];
+
+/* ============================= HELPERS ============================= */
+function resizeImageFile(file, maxW = 320) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
+      };
+      img.onerror = () => reject(new Error("image load failed"));
+      img.src = e.target.result;
+    };
+    reader.onerror = () => reject(new Error("file read failed"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function randInt(min, max) { return Math.floor(min + Math.random() * (max - min + 1)); }
+
+function runAnalysis({ crop }) {
+  const isHealthy = Math.random() < 0.18;
+  const diseaseList = DISEASE_MAP[crop] || ["Unidentified Stress"];
+  const disease = isHealthy ? null : pick(diseaseList);
+  const confidence = isHealthy ? randInt(90, 99) : randInt(64, 98);
+  const severity = pick(["Low", "Moderate", "High"]);
+  const humidity = randInt(50, 92);
+  const rainfall = randInt(0, 22);
+  const temp = randInt(24, 34);
+  let risk = "Low";
+  if (humidity > 75 && rainfall > 4) risk = "High";
+  else if (humidity > 60) risk = "Moderate";
+  const lowConfidence = !isHealthy && confidence < 78;
+  const followupDays = severity === "High" ? 2 : severity === "Moderate" ? 4 : 7;
+  return {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    crop, disease, isHealthy, confidence, severity, risk,
+    humidity, rainfall, temp, lowConfidence, followupDays,
+    verified: !lowConfidence,
+    timestamp: new Date().toISOString(),
+  };
+}
+
+function riskColor(risk) {
+  if (risk === "High") return C.red;
+  if (risk === "Moderate") return C.amber;
+  return C.green;
+}
+
+/* ============================= SMALL UI PIECES ============================= */
+function Pill({ children, color }) {
+  return (
+    <span
+      className="ag-body inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold"
+      style={{ background: `${color}1a`, color, border: `1px solid ${color}55` }}
+    >
+      {children}
+    </span>
+  );
+}
+
+function StatCard({ label, value, color }) {
+  return (
+    <div
+      className="rounded-xl p-4 text-center"
+      style={{ background: C.white, border: `1px solid ${C.line}` }}
+    >
+      <div className="ag-display text-3xl font-semibold" style={{ color: color || C.ink }}>{value}</div>
+      <div className="ag-body text-xs mt-1 tracking-wide" style={{ color: "rgba(20,35,26,0.55)" }}>{label}</div>
+    </div>
+  );
+}
+
+/* ============================= MAIN APP ============================= */
+export default function AgricureApp() {
+  const [lang, setLang] = useState(null);
+  const [screen, setScreen] = useState("lang"); // lang, landing, login, farmer, officer
+  const [role, setRole] = useState("farmer");
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const t = (key) => (TR[lang || "en"] && TR[lang || "en"][key]) || TR.en[key] || key;
+
+  /* ---- login form ---- */
+  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [loginError, setLoginError] = useState(false);
+  const [farmerName, setFarmerName] = useState("");
+
+  const openLogin = (r) => {
+    setRole(r);
+    setForm({ name: "", email: "", password: "" });
+    setLoginError(false);
+    setScreen("login");
+    setMenuOpen(false);
+  };
+  const autofill = () => {
+    const c = DEMO_CREDS[role];
+    setForm({ name: c.name, email: c.email, password: c.pass });
+  };
+  const submitLogin = (e) => {
+    e.preventDefault();
+    const c = DEMO_CREDS[role];
+    const ok =
+      (form.email === "" && form.password === "") ||
+      (form.email === c.email && form.password === c.pass);
+    if (!ok) { setLoginError(true); return; }
+    setFarmerName(form.name || c.name);
+    setScreen(role === "farmer" ? "farmer" : "officer");
+  };
+
+  /* ---- farmer state ---- */
+  const [crop, setCrop] = useState(CROPS[0]);
+  const [location, setLocation] = useState(LOCATIONS[0]);
+  const [photoUrl, setPhotoUrl] = useState(null);
+  const [photoThumb, setPhotoThumb] = useState(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [result, setResult] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [needPhotoWarn, setNeedPhotoWarn] = useState(false);
+  const fileRef = useRef(null);
+
+  useEffect(() => {
+    if (screen !== "farmer") return;
+    (async () => {
+      try {
+        const res = await window.storage.get("myReports", false);
+        if (res && res.value) setHistory(JSON.parse(res.value));
+      } catch (e) { /* no history yet */ }
+    })();
+  }, [screen]);
+
+  const handleFile = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    setNeedPhotoWarn(false);
+    setResult(null);
+    const localUrl = URL.createObjectURL(file);
+    setPhotoUrl(localUrl);
+    try {
+      const thumb = await resizeImageFile(file, 320);
+      setPhotoThumb(thumb);
+    } catch { setPhotoThumb(null); }
+  };
+
+  const useDemoPhoto = () => {
+    setNeedPhotoWarn(false);
+    setResult(null);
+    setPhotoUrl("demo");
+    setPhotoThumb(null);
+  };
+
+  const analyse = async () => {
+    if (!photoUrl) { setNeedPhotoWarn(true); return; }
+    setAnalyzing(true);
+    setResult(null);
+    await new Promise((r) => setTimeout(r, 1100));
+    const r = runAnalysis({ crop });
+    setResult(r);
+    setAnalyzing(false);
+
+    const entry = { ...r, location, thumb: photoThumb };
+    const newHistory = [entry, ...history].slice(0, 20);
+    setHistory(newHistory);
+    try { await window.storage.set("myReports", JSON.stringify(newHistory), false); } catch {}
+    try {
+      await window.storage.set(
+        `report:${r.id}`,
+        JSON.stringify({ ...r, location, farmerName: farmerName || "Demo Farmer", thumb: photoThumb }),
+        true
+      );
+    } catch {}
+  };
+
+  const resetUpload = () => {
+    setPhotoUrl(null); setPhotoThumb(null); setResult(null); setNeedPhotoWarn(false);
+    if (fileRef.current) fileRef.current.value = "";
+  };
+
+  /* ---- officer state ---- */
+  const [officerLoading, setOfficerLoading] = useState(false);
+  const [reports, setReports] = useState([]);
+
+  const loadReports = useCallback(async () => {
+    setOfficerLoading(true);
+    try {
+      const listed = await window.storage.list("report:", true);
+      const keys = (listed && listed.keys) || [];
+      const items = [];
+      for (const k of keys) {
+        try {
+          const r = await window.storage.get(k, true);
+          if (r && r.value) items.push(JSON.parse(r.value));
+        } catch {}
+      }
+      items.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      setReports(items);
+    } catch { setReports([]); }
+    setOfficerLoading(false);
+  }, []);
+
+  useEffect(() => { if (screen === "officer") loadReports(); }, [screen, loadReports]);
+
+  const seedDemoReports = async () => {
+    setOfficerLoading(true);
+    const names = ["Anita Sharma", "Vijay More", "Suresh Deshmukh", "Meena Rao", "Farhan Shaikh"];
+    for (let i = 0; i < 5; i++) {
+      const c = pick(CROPS);
+      const r = runAnalysis({ crop: c });
+      try {
+        await window.storage.set(
+          `report:${r.id}-seed${i}`,
+          JSON.stringify({ ...r, location: pick(LOCATIONS), farmerName: pick(names) }),
+          true
+        );
+      } catch {}
+    }
+    await loadReports();
+  };
+
+  const verify = async (report) => {
+    try {
+      await window.storage.set(
+        report._key || `report:${report.id}`,
+        JSON.stringify({ ...report, verified: true, lowConfidence: false }),
+        true
+      );
+    } catch {}
+    loadReports();
+  };
+
+  const stats = {
+    total: reports.length,
+    high: reports.filter((r) => r.risk === "High").length,
+    mod: reports.filter((r) => r.risk === "Moderate").length,
+    low: reports.filter((r) => r.risk === "Low").length,
+  };
+  const diseaseCounts = {};
+  const locationCounts = {};
+  reports.forEach((r) => {
+    const d = r.disease || t("healthy");
+    diseaseCounts[d] = (diseaseCounts[d] || 0) + 1;
+    locationCounts[r.location] = (locationCounts[r.location] || 0) + 1;
+  });
+  const topDiseases = Object.entries(diseaseCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const topLocations = Object.entries(locationCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+  const logout = () => {
+    setScreen("landing"); setResult(null); setPhotoUrl(null); setPhotoThumb(null);
+    setMenuOpen(false);
+  };
+
+  /* ============================= RENDER ============================= */
+  return (
+    <div className="ag-root ag-body min-h-screen w-full" data-lang={lang || "en"} style={{ background: C.cream, color: C.ink }}>
+      <style>{FONTS}</style>
+
+      {/* ---------------- LANGUAGE GATE ---------------- */}
+      {screen === "lang" && (
+        <div className="min-h-screen w-full flex items-center justify-center p-6" style={{ background: C.forest }}>
+          <div className="ag-fade w-full max-w-md rounded-2xl p-8 text-center" style={{ background: C.white }}>
+            <div className="mx-auto mb-4 w-14 h-14 rounded-full flex items-center justify-center" style={{ background: C.forest }}>
+              <Sprout color={C.wheat} size={28} />
+            </div>
+            <h1 className="ag-display text-3xl mb-2" style={{ color: C.forest }}>Agricure</h1>
+            <p className="ag-body text-sm mb-1" style={{ color: "rgba(20,35,26,0.6)" }}>Choose your language</p>
+            <p className="ag-body text-xs mb-6" style={{ color: "rgba(20,35,26,0.45)" }}>अपनी भाषा चुनें · तुमची भाषा निवडा · ನಿಮ್ಮ ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ</p>
+            <div className="grid grid-cols-2 gap-3">
+              {LANG_OPTIONS.map((l) => (
+                <button
+                  key={l.code}
+                  onClick={() => { setLang(l.code); setScreen("landing"); }}
+                  className="ag-body rounded-xl py-4 px-3 text-left transition-transform hover:-translate-y-0.5"
+                  style={{ border: `1.5px solid ${C.line}`, background: C.cream }}
+                >
+                  <div className="ag-display text-xl" style={{ color: C.forest }}>{l.native}</div>
+                  <div className="text-xs mt-0.5" style={{ color: "rgba(20,35,26,0.5)" }}>{l.sub}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------------- LANDING ---------------- */}
+      {screen === "landing" && (
+        <div>
+          {/* NAV */}
+          <nav className="w-full flex items-center justify-between px-6 md:px-12 py-5" style={{ background: C.forest }}>
+            <div className="flex items-center gap-2">
+              <Sprout color={C.wheat} size={22} />
+              <span className="ag-display text-xl text-white">{t("appName")}</span>
+            </div>
+            <div className="hidden md:flex items-center gap-3">
+              <button onClick={() => setScreen("lang")} className="text-white/70 hover:text-white text-sm flex items-center gap-1">
+                <Languages size={15} /> {LANG_OPTIONS.find((l) => l.code === lang)?.native}
+              </button>
+              <button onClick={() => openLogin("farmer")} className="text-sm text-white/85 hover:text-white px-4 py-2">{t("nav_farmer")}</button>
+              <button onClick={() => openLogin("official")} className="text-sm rounded-full px-4 py-2 font-semibold" style={{ background: C.wheat, color: C.forestDark }}>{t("nav_official")}</button>
+            </div>
+            <button className="md:hidden text-white" onClick={() => setMenuOpen((v) => !v)}>
+              {menuOpen ? <X size={24} /> : <Menu size={24} />}
+            </button>
+          </nav>
+
+          {menuOpen && (
+            <div className="md:hidden flex flex-col gap-2 px-6 py-4" style={{ background: C.forestDark }}>
+              <button onClick={() => setScreen("lang")} className="text-white/85 text-left py-2 flex items-center gap-2"><Languages size={16} /> {t("appName")} · {LANG_OPTIONS.find((l) => l.code === lang)?.native}</button>
+              <button onClick={() => openLogin("farmer")} className="text-white/85 text-left py-2">{t("nav_farmer")}</button>
+              <button onClick={() => openLogin("official")} className="text-left py-2 font-semibold rounded-lg px-3" style={{ background: C.wheat, color: C.forestDark }}>{t("nav_official")}</button>
+            </div>
+          )}
+
+          {/* HERO */}
+          <section className="ag-rows w-full px-6 md:px-12 pt-16 pb-20 md:pt-24 md:pb-28" style={{ background: `linear-gradient(180deg, ${C.forest}, ${C.forestDark})` }}>
+            <div className="max-w-3xl mx-auto text-center ag-fade">
+              <span className="inline-block mb-5 text-xs tracking-widest uppercase" style={{ color: C.wheat }}>{t("heroEyebrow")}</span>
+              <h1 className="ag-display text-white leading-tight text-4xl md:text-6xl">
+                <span className="block">{t("heroLine1")}</span>
+                <span className="block italic" style={{ color: C.wheat }}>{t("heroLine2")}</span>
+              </h1>
+              <p className="ag-body mt-6 text-white/70 max-w-xl mx-auto text-sm md:text-base">{t("heroSub")}</p>
+              <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+                <button onClick={() => openLogin("farmer")} className="ag-body inline-flex items-center gap-2 rounded-full px-7 py-3 font-semibold" style={{ background: C.wheat, color: C.forestDark }}>
+                  {t("heroCtaFarmer")} <ArrowRight size={16} />
+                </button>
+                <button onClick={() => openLogin("official")} className="ag-body inline-flex items-center gap-2 rounded-full px-7 py-3 font-semibold border border-white/40 text-white hover:bg-white/10">
+                  <Landmark size={16} /> {t("heroCtaOfficial")}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* HOW IT WORKS */}
+          <section className="px-6 md:px-12 py-16 max-w-5xl mx-auto">
+            <span className="text-xs tracking-widest uppercase" style={{ color: C.wheatDeep }}>{t("howEyebrow")}</span>
+            <div className="grid md:grid-cols-3 gap-6 mt-6">
+              {[
+                { icon: Camera, t: t("how1t"), d: t("how1d") },
+                { icon: Sparkles, t: t("how2t"), d: t("how2d") },
+                { icon: ClipboardList, t: t("how3t"), d: t("how3d") },
+              ].map((s, i) => (
+                <div key={i} className="rounded-xl p-6" style={{ background: C.white, border: `1px solid ${C.line}` }}>
+                  <s.icon size={22} color={C.moss} />
+                  <h3 className="ag-display text-xl mt-4" style={{ color: C.forest }}>{s.t}</h3>
+                  <p className="ag-body text-sm mt-2" style={{ color: "rgba(20,35,26,0.6)" }}>{s.d}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* TWO PANELS */}
+          <section className="px-6 md:px-12 py-16 max-w-5xl mx-auto">
+            <span className="text-xs tracking-widest uppercase" style={{ color: C.wheatDeep }}>{t("panelsEyebrow")}</span>
+            <div className="grid md:grid-cols-2 gap-6 mt-6">
+              <div className="rounded-2xl p-7" style={{ background: C.forest }}>
+                <User color={C.wheat} size={26} />
+                <h3 className="ag-display text-2xl text-white mt-4">{t("panelFarmerT")}</h3>
+                <p className="ag-body text-white/70 text-sm mt-2 mb-6">{t("panelFarmerD")}</p>
+                <button onClick={() => openLogin("farmer")} className="ag-body inline-flex items-center gap-2 rounded-full px-5 py-2.5 font-semibold" style={{ background: C.wheat, color: C.forestDark }}>
+                  {t("continueLabel")} <ChevronRight size={16} />
+                </button>
+              </div>
+              <div className="rounded-2xl p-7" style={{ background: C.creamDeep, border: `1px solid ${C.line}` }}>
+                <Landmark color={C.forest} size={26} />
+                <h3 className="ag-display text-2xl mt-4" style={{ color: C.forest }}>{t("panelOfficialT")}</h3>
+                <p className="ag-body text-sm mt-2 mb-6" style={{ color: "rgba(20,35,26,0.65)" }}>{t("panelOfficialD")}</p>
+                <button onClick={() => openLogin("official")} className="ag-body inline-flex items-center gap-2 rounded-full px-5 py-2.5 font-semibold" style={{ background: C.forest, color: "white" }}>
+                  {t("continueLabel")} <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <footer className="text-center py-8 text-xs" style={{ color: "rgba(20,35,26,0.4)" }}>
+            {t("appName")} · Prototype for Smart India Hackathon · demo data only
+          </footer>
+        </div>
+      )}
+
+      {/* ---------------- LOGIN ---------------- */}
+      {screen === "login" && (
+        <div className="min-h-screen w-full flex items-center justify-center p-6" style={{ background: C.forest }}>
+          <div className="ag-fade w-full max-w-sm rounded-2xl overflow-hidden" style={{ background: C.white }}>
+            <div className="px-6 py-5 flex items-center justify-between" style={{ background: C.forest }}>
+              <span className="ag-display text-xl text-white">{t("appName")}</span>
+              <button onClick={() => setScreen("landing")} className="text-white/80 text-sm">{t("backHome")}</button>
+            </div>
+            <div className="p-6">
+              <Pill color={role === "farmer" ? C.moss : C.forest}>{role === "farmer" ? t("loginFarmerTag") : t("loginOfficialTag")}</Pill>
+              <h2 className="ag-display text-2xl mt-3" style={{ color: C.forest }}>{t("loginTitle")}</h2>
+              <p className="ag-body text-sm mt-1 mb-5" style={{ color: "rgba(20,35,26,0.6)" }}>
+                {role === "farmer" ? t("loginSubFarmer") : t("loginSubOfficial")}
+              </p>
+
+              <div className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 mb-4 text-xs" style={{ background: "#fff7d6", border: "1px dashed #cbb148" }}>
+                <span>{t("demoLabel")} <strong>{DEMO_CREDS[role].email}</strong></span>
+                <button type="button" onClick={autofill} className="underline font-semibold" style={{ color: C.forest }}>{t("autofill")}</button>
+              </div>
+
+              {loginError && (
+                <p className="text-xs font-semibold mb-3" style={{ color: C.red }}>{t("loginErr")}</p>
+              )}
+
+              <form onSubmit={submitLogin} className="ag-body space-y-3">
+                <div>
+                  <label className="text-xs font-semibold block mb-1">{t("nameLabel")}</label>
+                  <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    className="w-full rounded-lg px-3 py-2 text-sm" style={{ border: `1px solid ${C.line}` }} placeholder={DEMO_CREDS[role].name} />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold block mb-1">{t("emailLabel")}</label>
+                  <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    className="w-full rounded-lg px-3 py-2 text-sm" style={{ border: `1px solid ${C.line}` }} placeholder="you@example.com" />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold block mb-1">{t("passwordLabel")}</label>
+                  <input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    className="w-full rounded-lg px-3 py-2 text-sm" style={{ border: `1px solid ${C.line}` }} placeholder="********" />
+                </div>
+                <button type="submit" className="w-full rounded-lg py-2.5 font-semibold text-sm mt-2" style={{ background: C.forest, color: "white" }}>
+                  {role === "farmer" ? t("submitFarmer") : t("submitOfficial")}
+                </button>
+              </form>
+
+              <button onClick={() => setRole(role === "farmer" ? "official" : "farmer")} className="w-full text-center text-xs mt-4 underline" style={{ color: "rgba(20,35,26,0.6)" }}>
+                {role === "farmer" ? t("panelOfficialT") : t("panelFarmerT")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------------- FARMER APP ---------------- */}
+      {screen === "farmer" && (
+        <div className="min-h-screen">
+          <div className="flex items-center justify-between px-6 py-4" style={{ background: C.forest }}>
+            <div className="flex items-center gap-2">
+              <Sprout color={C.wheat} size={20} />
+              <span className="ag-display text-lg text-white">{t("appName")}</span>
+              <Pill color={C.wheat}>{t("nav_farmer")}</Pill>
+            </div>
+            <button onClick={logout} className="text-white/85 text-sm flex items-center gap-1"><LogOut size={15} /> {t("logout")}</button>
+          </div>
+
+          <div className="max-w-4xl mx-auto px-5 py-8">
+            <h2 className="ag-display text-2xl" style={{ color: C.forest }}>{t("fGreeting")}, {farmerName || DEMO_CREDS.farmer.name}</h2>
+            <p className="ag-body text-sm mb-6" style={{ color: "rgba(20,35,26,0.6)" }}>{t("fSubGreeting")}</p>
+
+            <div className="rounded-2xl p-6 mb-6" style={{ background: C.white, border: `1px solid ${C.line}` }}>
+              <h3 className="ag-display text-xl" style={{ color: C.forest }}>{t("uploadTitle")}</h3>
+              <p className="ag-body text-sm mb-4" style={{ color: "rgba(20,35,26,0.6)" }}>{t("uploadDesc")}</p>
+
+              <div className="grid sm:grid-cols-2 gap-3 mb-4">
+                <div>
+                  <label className="text-xs font-semibold block mb-1">{t("cropLabel")}</label>
+                  <select value={crop} onChange={(e) => setCrop(e.target.value)} className="w-full rounded-lg px-3 py-2 text-sm" style={{ border: `1px solid ${C.line}` }}>
+                    {CROPS.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold block mb-1">{t("locationLabel")}</label>
+                  <select value={location} onChange={(e) => setLocation(e.target.value)} className="w-full rounded-lg px-3 py-2 text-sm" style={{ border: `1px solid ${C.line}` }}>
+                    {LOCATIONS.map((l) => <option key={l} value={l}>{l}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              {!photoUrl && (
+                <div className="rounded-xl border-2 border-dashed p-8 text-center" style={{ borderColor: "#9fb3c4" }}>
+                  <ImagePlus className="mx-auto mb-3" color={C.moss} size={30} />
+                  <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                    <label className="ag-body cursor-pointer inline-flex items-center gap-2 rounded-full px-5 py-2.5 font-semibold text-sm" style={{ background: C.moss, color: "white" }}>
+                      <Upload size={15} /> {t("uploadBtn")}
+                      <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleFile} />
+                    </label>
+                    <button onClick={useDemoPhoto} className="ag-body inline-flex items-center gap-2 rounded-full px-5 py-2.5 font-semibold text-sm" style={{ border: `1px solid ${C.line}` }}>
+                      <Camera size={15} /> {t("demoPhotoBtn")}
+                    </button>
+                  </div>
+                  {needPhotoWarn && <p className="text-xs mt-3 font-semibold" style={{ color: C.red }}>{t("needPhoto")}</p>}
+                </div>
+              )}
+
+              {photoUrl && (
+                <div>
+                  <div className="rounded-xl overflow-hidden mb-4 relative" style={{ aspectRatio: "4/3", background: C.creamDeep, border: `1px solid ${C.line}` }}>
+                    {photoUrl !== "demo" ? (
+                      <img src={photoUrl} alt="crop" className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2">
+                        <Sprout size={40} color={C.moss} />
+                        <span className="text-xs" style={{ color: "rgba(20,35,26,0.5)" }}>Demo photo — {crop}</span>
+                      </div>
+                    )}
+                    <button onClick={resetUpload} className="absolute top-2 right-2 text-xs px-2 py-1 rounded-md" style={{ background: "rgba(255,255,255,0.9)", color: C.forest }}>
+                      <X size={13} className="inline" />
+                    </button>
+                  </div>
+                  <button onClick={analyse} disabled={analyzing} className="ag-body w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full px-6 py-2.5 font-semibold text-sm" style={{ background: C.forest, color: "white", opacity: analyzing ? 0.7 : 1 }}>
+                    {analyzing ? <RefreshCw size={15} className="animate-spin" /> : <Sparkles size={15} />}
+                    {analyzing ? t("analyzing") : t("analyzeBtn")}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {result && (
+              <div className="ag-fade rounded-2xl p-6 mb-6" style={{ background: C.white, border: `1px solid ${C.line}` }}>
+                <h3 className="ag-display text-xl mb-4" style={{ color: C.forest }}>{t("resultTitle")}</h3>
+
+                <div className="flex flex-wrap gap-2 mb-4">
+                  <div className="text-xs px-3 py-1.5 rounded-lg" style={{ background: C.creamDeep }}><ThermometerSun size={12} className="inline mr-1" />{t("weatherTemp")} {result.temp}°C</div>
+                  <div className="text-xs px-3 py-1.5 rounded-lg" style={{ background: C.creamDeep }}><Droplets size={12} className="inline mr-1" />{t("weatherHumidity")} {result.humidity}%</div>
+                  <div className="text-xs px-3 py-1.5 rounded-lg" style={{ background: C.creamDeep }}><CloudRain size={12} className="inline mr-1" />{t("weatherRain")} {result.rainfall}mm</div>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-3 mb-4">
+                  <div className="flex justify-between border-b py-2 text-sm" style={{ borderColor: C.line }}>
+                    <span style={{ color: "rgba(20,35,26,0.55)" }}>{t("diagnosisLabel")}</span>
+                    <strong>{result.isHealthy ? t("healthy") : result.disease}</strong>
+                  </div>
+                  <div className="flex justify-between border-b py-2 text-sm" style={{ borderColor: C.line }}>
+                    <span style={{ color: "rgba(20,35,26,0.55)" }}>{t("confidenceLabel")}</span>
+                    <strong>{result.confidence}%</strong>
+                  </div>
+                  <div className="flex justify-between border-b py-2 text-sm" style={{ borderColor: C.line }}>
+                    <span style={{ color: "rgba(20,35,26,0.55)" }}>{t("severityLabel")}</span>
+                    <Pill color={riskColor(result.severity === "High" ? "High" : result.severity === "Moderate" ? "Moderate" : "Low")}>{t(`severity_${result.severity}`)}</Pill>
+                  </div>
+                  <div className="flex justify-between border-b py-2 text-sm" style={{ borderColor: C.line }}>
+                    <span style={{ color: "rgba(20,35,26,0.55)" }}>{t("riskLabel")}</span>
+                    <Pill color={riskColor(result.risk)}>{t(`severity_${result.risk}`)}</Pill>
+                  </div>
+                </div>
+
+                {!result.isHealthy && (
+                  <div className="mb-4">
+                    <p className="text-xs font-semibold mb-2" style={{ color: "rgba(20,35,26,0.55)" }}>{t("actionsLabel")}</p>
+                    <ul className="space-y-1.5">
+                      {ACTIONS[result.severity].map((a, i) => (
+                        <li key={i} className="flex gap-2 text-sm">
+                          <CheckCircle2 size={16} color={C.green} className="flex-shrink-0 mt-0.5" />
+                          <span>{a}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {result.lowConfidence ? (
+                  <div className="rounded-lg p-3 text-xs flex gap-2" style={{ background: "#fff3dc", color: C.amber }}>
+                    <AlertTriangle size={16} className="flex-shrink-0" /> {t("lowConfNote")}
+                  </div>
+                ) : !result.isHealthy && (
+                  <div className="rounded-lg p-3 text-xs flex gap-2" style={{ background: "#e7f5e7", color: C.green }}>
+                    <ShieldCheck size={16} className="flex-shrink-0" /> {t("verifiedNote")}
+                  </div>
+                )}
+
+                {!result.isHealthy && (
+                  <div className="flex items-center gap-2 mt-3 text-xs" style={{ color: "rgba(20,35,26,0.55)" }}>
+                    <Clock size={14} /> {t("followupLabel")} {result.followupDays} {t("days")}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="rounded-2xl p-6" style={{ background: C.white, border: `1px solid ${C.line}` }}>
+              <h3 className="ag-display text-xl mb-4" style={{ color: C.forest }}>{t("historyTitle")}</h3>
+              {history.length === 0 ? (
+                <p className="text-sm" style={{ color: "rgba(20,35,26,0.5)" }}>{t("historyEmpty")}</p>
+              ) : (
+                <div className="space-y-2">
+                  {history.map((h) => (
+                    <div key={h.id} className="flex items-center justify-between text-sm py-2 border-b" style={{ borderColor: C.line }}>
+                      <div className="flex items-center gap-3">
+                        {h.thumb ? <img src={h.thumb} alt="" className="w-9 h-9 rounded-md object-cover" /> : <div className="w-9 h-9 rounded-md flex items-center justify-center" style={{ background: C.creamDeep }}><Sprout size={16} color={C.moss} /></div>}
+                        <div>
+                          <div className="font-medium">{h.crop} · {h.isHealthy ? t("healthy") : h.disease}</div>
+                          <div className="text-xs" style={{ color: "rgba(20,35,26,0.45)" }}>{new Date(h.timestamp).toLocaleString()}</div>
+                        </div>
+                      </div>
+                      <Pill color={riskColor(h.risk)}>{t(`severity_${h.risk}`)}</Pill>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------------- OFFICIAL DASHBOARD ---------------- */}
+      {screen === "officer" && (
+        <div className="min-h-screen">
+          <div className="flex items-center justify-between px-6 py-4" style={{ background: C.forest }}>
+            <div className="flex items-center gap-2">
+              <Landmark color={C.wheat} size={20} />
+              <span className="ag-display text-lg text-white">{t("appName")}</span>
+              <Pill color={C.wheat}>{t("nav_official")}</Pill>
+            </div>
+            <button onClick={logout} className="text-white/85 text-sm flex items-center gap-1"><LogOut size={15} /> {t("logout")}</button>
+          </div>
+
+          <div className="max-w-5xl mx-auto px-5 py-8">
+            <h2 className="ag-display text-2xl" style={{ color: C.forest }}>{t("officerHeading")}</h2>
+            <p className="ag-body text-sm mb-2" style={{ color: "rgba(20,35,26,0.6)" }}>{t("officerSub")}</p>
+            <p className="ag-body text-xs mb-6 flex items-center gap-1" style={{ color: "rgba(20,35,26,0.45)" }}><Database size={12} /> {t("dbNote")}</p>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+              <StatCard label={t("statTotal")} value={stats.total} />
+              <StatCard label={t("statHigh")} value={stats.high} color={C.red} />
+              <StatCard label={t("statMod")} value={stats.mod} color={C.amber} />
+              <StatCard label={t("statLow")} value={stats.low} color={C.green} />
+            </div>
+
+            <div className="flex gap-2 mb-6">
+              <button onClick={loadReports} className="ag-body inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold" style={{ border: `1px solid ${C.line}` }}>
+                <RefreshCw size={14} className={officerLoading ? "animate-spin" : ""} /> {t("refresh")}
+              </button>
+              <button onClick={seedDemoReports} className="ag-body inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold" style={{ background: C.moss, color: "white" }}>
+                <Sparkles size={14} /> {t("seedDemo")}
+              </button>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-4 mb-6">
+              <div className="rounded-xl p-5" style={{ background: C.white, border: `1px solid ${C.line}` }}>
+                <p className="text-xs font-semibold mb-3" style={{ color: "rgba(20,35,26,0.55)" }}>{t("topDiseases")}</p>
+                {topDiseases.length === 0 ? <p className="text-sm" style={{ color: "rgba(20,35,26,0.4)" }}>—</p> : topDiseases.map(([d, n]) => (
+                  <div key={d} className="flex justify-between text-sm py-1.5 border-b" style={{ borderColor: C.line }}>
+                    <span>{d}</span><strong>{n}</strong>
+                  </div>
+                ))}
+              </div>
+              <div className="rounded-xl p-5" style={{ background: C.white, border: `1px solid ${C.line}` }}>
+                <p className="text-xs font-semibold mb-3" style={{ color: "rgba(20,35,26,0.55)" }}>{t("hotspots")}</p>
+                {topLocations.length === 0 ? <p className="text-sm" style={{ color: "rgba(20,35,26,0.4)" }}>—</p> : topLocations.map(([l, n]) => (
+                  <div key={l} className="flex justify-between text-sm py-1.5 border-b" style={{ borderColor: C.line }}>
+                    <span className="flex items-center gap-1"><MapPin size={12} /> {l}</span><strong>{n}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-xl p-5" style={{ background: C.white, border: `1px solid ${C.line}` }}>
+              <p className="text-xs font-semibold mb-3" style={{ color: "rgba(20,35,26,0.55)" }}>{t("recentReports")}</p>
+              {officerLoading ? (
+                <p className="text-sm" style={{ color: "rgba(20,35,26,0.5)" }}>{t("loadingReports")}</p>
+              ) : reports.length === 0 ? (
+                <p className="text-sm" style={{ color: "rgba(20,35,26,0.5)" }}>{t("noReports")}</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left" style={{ color: "rgba(20,35,26,0.5)" }}>
+                        <th className="py-2 pr-3 font-medium">{t("tblFarmer")}</th>
+                        <th className="py-2 pr-3 font-medium">{t("tblCrop")}</th>
+                        <th className="py-2 pr-3 font-medium">{t("tblIssue")}</th>
+                        <th className="py-2 pr-3 font-medium">{t("tblSeverity")}</th>
+                        <th className="py-2 pr-3 font-medium">{t("tblRisk")}</th>
+                        <th className="py-2 pr-3 font-medium">{t("tblStatus")}</th>
+                        <th className="py-2 pr-3 font-medium">{t("tblAction")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {reports.slice(0, 15).map((r) => (
+                        <tr key={r.id} style={{ borderTop: `1px solid ${C.line}` }}>
+                          <td className="py-2 pr-3">{r.farmerName || "—"}</td>
+                          <td className="py-2 pr-3">{r.crop}</td>
+                          <td className="py-2 pr-3">{r.isHealthy ? t("healthy") : r.disease}</td>
+                          <td className="py-2 pr-3">{t(`severity_${r.severity}`)}</td>
+                          <td className="py-2 pr-3"><Pill color={riskColor(r.risk)}>{t(`severity_${r.risk}`)}</Pill></td>
+                          <td className="py-2 pr-3">
+                            {r.verified ? <span style={{ color: C.green }}>{t("verified")}</span> : <span style={{ color: C.amber }}>{t("pending")}</span>}
+                          </td>
+                          <td className="py-2 pr-3">
+                            {!r.verified && (
+                              <button onClick={() => verify(r)} className="text-xs font-semibold underline" style={{ color: C.forest }}>{t("verifyBtn")}</button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
